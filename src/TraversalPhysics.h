@@ -8,6 +8,9 @@ namespace TraversalPhysics
 {
     struct Hit
     {
+        Hit() : position(0.0f, 0.0f, 0.0f), normal(0.0f, 0.0f, 0.0f),
+            fraction(1.0f), layer(0), queryValid(false) {}
+
         NiPoint3 position;
         NiPoint3 normal;
         float fraction;

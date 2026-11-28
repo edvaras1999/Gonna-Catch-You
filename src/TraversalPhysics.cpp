@@ -84,7 +84,7 @@ namespace TraversalPhysics
 {
     bool RayCast(Actor* caster, const NiPoint3& start, const NiPoint3& end, Hit& hit)
     {
-        hit = {};
+        hit = Hit();
         if (!caster || !IsReadableRange(caster, sizeof(Actor)) || !caster->parentCell) return false;
         const float scale = HavokScale();
         if (scale == 0.0f) return false;
@@ -248,7 +248,11 @@ namespace TraversalPhysics
         const UInt32 functionAddress = reinterpret_cast<UInt32>(vtable[1]);
         if (!IsExecutableAddress(functionAddress)) return false;
         typedef bool (__thiscall* NotifyAnimationGraph)(IAnimationGraphManagerHolder*, const BSFixedString&);
-        BSFixedString event("JumpUp");
-        return reinterpret_cast<NotifyAnimationGraph>(functionAddress)(graph, event);
+        BSFixedString event;
+        CALL_MEMBER_FN(&event, Set)("JumpUp");
+        if (!event.data) return false;
+        const bool accepted = reinterpret_cast<NotifyAnimationGraph>(functionAddress)(graph, event);
+        CALL_MEMBER_FN(&event, Release)();
+        return accepted;
     }
 }
