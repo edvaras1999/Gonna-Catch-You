@@ -80,11 +80,11 @@ namespace
         g_settings.stillMilliseconds = std::min<DWORD>(
             std::max<DWORD>(1000, GetPrivateProfileIntA("GonnaCatchYou", "iTraversalStillMs", 2500, iniPath)), 10000);
 
-        g_settings.scanRadius = std::min((std::max)(g_settings.scanRadius, 500.0f), 6000.0f);
-        g_settings.minDistance = std::min((std::max)(g_settings.minDistance, 100.0f), 1500.0f);
-        g_settings.maxDistance = std::min((std::max)(g_settings.maxDistance, g_settings.minDistance), 1600.0f);
-        g_settings.maxSafeDrop = std::min((std::max)(g_settings.maxSafeDrop, 0.0f), 210.0f);
-        g_settings.maxRise = std::min((std::max)(g_settings.maxRise, 50.0f), 350.0f);
+        g_settings.scanRadius = (std::min)((std::max)(g_settings.scanRadius, 500.0f), 6000.0f);
+        g_settings.minDistance = (std::min)((std::max)(g_settings.minDistance, 100.0f), 1500.0f);
+        g_settings.maxDistance = (std::min)((std::max)(g_settings.maxDistance, g_settings.minDistance), 1600.0f);
+        g_settings.maxSafeDrop = (std::min)((std::max)(g_settings.maxSafeDrop, 0.0f), 210.0f);
+        g_settings.maxRise = (std::min)((std::max)(g_settings.maxRise, 50.0f), 350.0f);
         LogMessage(g_settings.enabled
             ? "TRAV settings loaded: humanoid jump/vault is enabled; drop limit is clamped to 210 world units."
             : "TRAV settings loaded: humanoid traversal is disabled.");
@@ -265,7 +265,7 @@ namespace Traversal
         }
 
         const NiPoint3 landing(landingProbe.x, landingProbe.y, floor.position.z);
-        const float duration = std::min((std::max)(horizontalDistance / 520.0f, 0.65f), 1.25f);
+        const float duration = (std::min)((std::max)(horizontalDistance / 520.0f, 0.65f), 1.25f);
         const float dz = landing.z - actor->pos.z;
         const float gravity = 686.0f;
         const float verticalSpeed = (dz + 0.5f * gravity * duration * duration) / duration;
