@@ -105,23 +105,45 @@ namespace
 
     bool IsWalkableLanding(const TraversalPhysics::Hit& hit)
     {
-        if (hit.normal.z < 0.65f) return false;
-        switch (hit.layer) {
-        case 1:  // static
-        case 2:  // animated static
-        case 4:  // clutter
-        case 10: // props
-        case 13: // terrain
-        case 17: // ground
-        case 20: // large debris
-            return true;
-        default:
+        // Do not reject a solid LE surface just because its collision layer is
+        // outside the small set seen in the reference mod. The ray must still
+        // hit a plane whose normal points substantially upward.
+        return hit.normal.z >= 0.65f;
+    }
+
+    struct PathBlock
+    {
+        PathBlock() : rayType("none"), step(0), height(0.0f),
+            from(0.0f, 0.0f, 0.0f), to(0.0f, 0.0f, 0.0f), hit(), queryValid(true) {}
+        const char* rayType;
+        UInt32 step;
+        float height;
+        NiPoint3 from;
+        NiPoint3 to;
+        TraversalPhysics::Hit hit;
+        bool queryValid;
+    };
+
+    bool CheckPathRay(Actor* actor, const NiPoint3& from, const NiPoint3& to,
+        const char* rayType, UInt32 step, float height, PathBlock& block)
+    {
+        TraversalPhysics::Hit hit{};
+        const bool collided = TraversalPhysics::RayCast(actor, from, to, hit);
+        if (!hit.queryValid || collided) {
+            block.rayType = rayType;
+            block.step = step;
+            block.height = height;
+            block.from = from;
+            block.to = to;
+            block.hit = hit;
+            block.queryValid = hit.queryValid;
             return false;
         }
+        return true;
     }
 
     bool IsPathClear(Actor* actor, const NiPoint3& start, const NiPoint3& end,
-        float duration, float initialVerticalSpeed)
+        float duration, float initialVerticalSpeed, PathBlock& block)
     {
         const float gravity = 686.0f; // LE world units/s^2, about 9.8 m/s^2 at the verified Havok scale.
         const NiPoint3 horizontal(end.x - start.x, end.y - start.y, 0.0f);
@@ -136,11 +158,9 @@ namespace
             if (step == 8) current.z = end.z;
 
             for (float height : heights) {
-                TraversalPhysics::Hit hit{};
                 const NiPoint3 from(previous.x, previous.y, previous.z + height);
                 const NiPoint3 to(current.x, current.y, current.z + height);
-                const bool collided = TraversalPhysics::RayCast(actor, from, to, hit);
-                if (!hit.queryValid || collided) return false;
+                if (!CheckPathRay(actor, from, to, "body", step, height, block)) return false;
             }
 
             const float dx = horizontal.x / 8.0f;
@@ -149,25 +169,23 @@ namespace
             if (length > 1.0f) {
                 const float sideX = -dy / length * radius;
                 const float sideY = dx / length * radius;
-                TraversalPhysics::Hit leftHit{};
-                const bool leftCollision = TraversalPhysics::RayCast(actor,
+                if (!CheckPathRay(actor,
                     NiPoint3(previous.x + sideX, previous.y + sideY, previous.z + 80.0f),
-                    NiPoint3(current.x + sideX, current.y + sideY, current.z + 80.0f), leftHit);
-                if (!leftHit.queryValid || leftCollision) return false;
-                TraversalPhysics::Hit rightHit{};
-                const bool rightCollision = TraversalPhysics::RayCast(actor,
+                    NiPoint3(current.x + sideX, current.y + sideY, current.z + 80.0f),
+                    "left", step, 80.0f, block)) return false;
+                if (!CheckPathRay(actor,
                     NiPoint3(previous.x - sideX, previous.y - sideY, previous.z + 80.0f),
-                    NiPoint3(current.x - sideX, current.y - sideY, current.z + 80.0f), rightHit);
-                if (!rightHit.queryValid || rightCollision) return false;
+                    NiPoint3(current.x - sideX, current.y - sideY, current.z + 80.0f),
+                    "right", step, 80.0f, block)) return false;
             }
             previous = current;
         }
         return true;
     }
 
-    bool HasBlockingObstacle(Actor* actor, const NiPoint3& start, const NiPoint3& end, bool& queryValid)
+    bool HasBlockingObstacle(Actor* actor, const NiPoint3& start, const NiPoint3& end,
+        bool& queryValid, TraversalPhysics::Hit& hit)
     {
-        TraversalPhysics::Hit hit{};
         const bool collided = TraversalPhysics::RayCast(actor,
             NiPoint3(start.x, start.y, start.z + 80.0f),
             NiPoint3(end.x, end.y, end.z + 80.0f), hit);
@@ -179,6 +197,36 @@ namespace
     {
         char line[192]{};
         sprintf_s(line, "TRAV skip ref=%08X reason=%s", formId, reason);
+        LogMessage(line);
+    }
+
+    void LogPathSkip(UInt32 formId, const PathBlock& block, float duration, float peakRise)
+    {
+        char line[448]{};
+        if (!block.queryValid) {
+            sprintf_s(line,
+                "TRAV skip ref=%08X reason=path_query_invalid ray=%s step=%u height=%.0f segment=(%.0f,%.0f,%.0f)->(%.0f,%.0f,%.0f) duration=%.2f peakRise=%.0f",
+                formId, block.rayType, block.step, block.height,
+                block.from.x, block.from.y, block.from.z, block.to.x, block.to.y, block.to.z,
+                duration, peakRise);
+        } else {
+            sprintf_s(line,
+                "TRAV skip ref=%08X reason=jump_path_blocked ray=%s step=%u height=%.0f segment=(%.0f,%.0f,%.0f)->(%.0f,%.0f,%.0f) layer=%u fraction=%.3f normal=(%.2f,%.2f,%.2f) hit=(%.0f,%.0f,%.0f) duration=%.2f peakRise=%.0f",
+                formId, block.rayType, block.step, block.height,
+                block.from.x, block.from.y, block.from.z, block.to.x, block.to.y, block.to.z,
+                block.hit.layer, block.hit.fraction, block.hit.normal.x, block.hit.normal.y, block.hit.normal.z,
+                block.hit.position.x, block.hit.position.y, block.hit.position.z, duration, peakRise);
+        }
+        LogMessage(line);
+    }
+
+    void LogLandingSkip(UInt32 formId, const char* reason, const TraversalPhysics::Hit& hit)
+    {
+        char line[448]{};
+        sprintf_s(line,
+            "TRAV skip ref=%08X reason=%s layer=%u fraction=%.3f normal=(%.2f,%.2f,%.2f) point=(%.0f,%.0f,%.0f)",
+            formId, reason, hit.layer, hit.fraction, hit.normal.x, hit.normal.y, hit.normal.z,
+            hit.position.x, hit.position.y, hit.position.z);
         LogMessage(line);
     }
 }
@@ -232,7 +280,9 @@ namespace Traversal
             target->pos.y + awayY * 210.0f, target->pos.z);
 
         bool obstacleQueryValid = false;
-        const bool obstacle = HasBlockingObstacle(actor, actor->pos, landingProbe, obstacleQueryValid);
+        TraversalPhysics::Hit obstacleHit{};
+        const bool obstacle = HasBlockingObstacle(actor, actor->pos, landingProbe,
+            obstacleQueryValid, obstacleHit);
         if (!obstacleQueryValid) {
             LogSkip(actor->formID, "obstacle_query_invalid");
             g_actorCooldowns[actor->formID] = now + 2000;
@@ -252,7 +302,7 @@ namespace Traversal
             return;
         }
         if (!IsWalkableLanding(floor)) {
-            LogSkip(actor->formID, "landing_surface_not_safe");
+            LogLandingSkip(actor->formID, "landing_surface_too_steep", floor);
             g_actorCooldowns[actor->formID] = now + 2000;
             return;
         }
@@ -265,19 +315,48 @@ namespace Traversal
         }
 
         const NiPoint3 landing(landingProbe.x, landingProbe.y, floor.position.z);
-        const float duration = (std::min)((std::max)(horizontalDistance / 520.0f, 0.65f), 1.25f);
         const float dz = landing.z - actor->pos.z;
         const float gravity = 686.0f;
-        const float verticalSpeed = (dz + 0.5f * gravity * duration * duration) / duration;
-        const float peakRise = verticalSpeed > 0.0f
-            ? verticalSpeed * verticalSpeed / (2.0f * gravity) : 0.0f;
-        if (peakRise > g_settings.maxRise || verticalSpeed > 700.0f) {
-            LogSkip(actor->formID, "jump_arc_exceeds_limit");
+        const float travelDistance = Distance2D(actor->pos.x, actor->pos.y, landing.x, landing.y);
+        const float baseDuration = (std::min)((std::max)(travelDistance / 520.0f, 0.65f), 1.25f);
+        float duration = baseDuration;
+        float verticalSpeed = 0.0f;
+        float peakRise = 0.0f;
+        PathBlock lastBlock{};
+        bool clearArcFound = false;
+        bool arcWithinLimits = false;
+        float lastValidDuration = 0.0f;
+        float lastValidPeakRise = 0.0f;
+        UInt32 arcAttempt = 0;
+        // A blocked low arc triggers progressively higher, slower arcs. Each
+        // candidate still has to clear every ray and remain under maxRise.
+        for (arcAttempt = 0; arcAttempt < 5; ++arcAttempt) {
+            duration = baseDuration + static_cast<float>(arcAttempt) * 0.15f;
+            verticalSpeed = (dz + 0.5f * gravity * duration * duration) / duration;
+            peakRise = verticalSpeed > 0.0f
+                ? verticalSpeed * verticalSpeed / (2.0f * gravity) : 0.0f;
+            if (peakRise > g_settings.maxRise || verticalSpeed > 700.0f) break;
+            arcWithinLimits = true;
+            lastValidDuration = duration;
+            lastValidPeakRise = peakRise;
+            PathBlock candidateBlock{};
+            if (IsPathClear(actor, actor->pos, landing, duration, verticalSpeed, candidateBlock)) {
+                clearArcFound = true;
+                break;
+            }
+            lastBlock = candidateBlock;
+        }
+        if (!arcWithinLimits) {
+            char line[224]{};
+            sprintf_s(line,
+                "TRAV skip ref=%08X reason=jump_arc_exceeds_limit duration=%.2f peakRise=%.0f limitRise=%.0f attempts=%u",
+                actor->formID, duration, peakRise, g_settings.maxRise, arcAttempt);
+            LogMessage(line);
             g_actorCooldowns[actor->formID] = now + 2000;
             return;
         }
-        if (!IsPathClear(actor, actor->pos, landing, duration, verticalSpeed)) {
-            LogSkip(actor->formID, "jump_path_blocked");
+        if (!clearArcFound) {
+            LogPathSkip(actor->formID, lastBlock, lastValidDuration, lastValidPeakRise);
             g_actorCooldowns[actor->formID] = now + 2000;
             return;
         }
@@ -303,11 +382,13 @@ namespace Traversal
 
         g_actorCooldowns[actor->formID] = now + g_settings.actorCooldownMilliseconds;
         ++g_windowStarts;
-        char line[256]{};
+        char line[448]{};
         sprintf_s(line,
-            "TRAV jump_start kind=%s ref=%08X distance=%.0f landingDrop=%.0f peakRise=%.0f duration=%.2f obstacle=%u",
+            "TRAV jump_start kind=%s ref=%08X distance=%.0f landingDrop=%.0f peakRise=%.0f duration=%.2f obstacle=%u obstacleLayer=%u obstacleFraction=%.3f obstaclePoint=(%.0f,%.0f,%.0f) landingLayer=%u landingNormalZ=%.2f arcAttempt=%u",
             follower ? "follow" : "melee_pursuit", actor->formID, horizontalDistance,
-            landingDrop, peakRise, duration, obstacle ? 1 : 0);
+            landingDrop, peakRise, duration, obstacle ? 1 : 0, obstacleHit.layer,
+            obstacleHit.fraction, obstacleHit.position.x, obstacleHit.position.y,
+            obstacleHit.position.z, floor.layer, floor.normal.z, arcAttempt);
         LogMessage(line);
     }
 }
