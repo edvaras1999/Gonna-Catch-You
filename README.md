@@ -6,9 +6,9 @@ A native SKSE plugin for Skyrim Legendary Edition (runtime 1.9.32, SKSE 1.7.3). 
 
 This repository is the clean local starting point. The previous prototype is treated as research material; it is not part of this build.
 
-**Current milestone:** read-only LE diagnostics observe humanoid followers and combat-hostile candidates in Skyrim's active high-process actor list. The plugin logs IDs, state, position, distance, height difference, and closing speed once per second. It does not command or alter actors. Follow the two test waves in [docs/FIRST-MILESTONE.md](docs/FIRST-MILESTONE.md) and share `Documents\My Games\Skyrim\SKSE\GonnaCatchYou.log` afterward.
+**Current milestone:** a conservative LE jump experiment is wired for stalled melee pursuers and followers outside combat. Physics queries must verify a clear arc and walkable landing; the maximum drop is about 3m. Hostile-in-combat status does not prove the player is the actor's exact target, and followers in combat are skipped. Follow the test steps in [docs/FIRST-MILESTONE.md](docs/FIRST-MILESTONE.md) and share `Documents\My Games\Skyrim\SKSE\GonnaCatchYou.log` afterward.
 
-The first movement target is safe humanoid traversal. Creature flight, wall crawling, and burrowing follow as separate movement modules after the humanoid path has been validated. The plugin will coordinate movement ownership so two features cannot control the same actor at once.
+The first movement experiment is a bounded jump for stalled melee pursuers and non-combat followers. Every landing and arc must pass Skyrim LE physics checks, and drops are capped at about 3m. This experiment needs in-game validation before expanding to other humanoid actions. Creature flight, wall crawling, and burrowing remain separate later modules.
 
 ## Build and install
 

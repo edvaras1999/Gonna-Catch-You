@@ -15,6 +15,7 @@
 #include "skse/GameTypes.h"
 #include "skse/NiTypes.h"
 #include "skse/Utilities.h"
+#include "Traversal.h"
 
 void LogMessage(const char* message);
 
@@ -40,6 +41,7 @@ namespace
         float z;
         float distance;
         DWORD sampledAt;
+        DWORD notMovingSince;
         bool follower;
         bool hostileInCombat;
         bool weaponStateKnown;
@@ -278,6 +280,7 @@ namespace ActorObserver
             sample.z = actor->pos.z;
             sample.distance = distance;
             sample.sampledAt = now;
+            sample.notMovingSince = now;
             sample.follower = follower;
             sample.hostileInCombat = hostileInCombat;
             sample.rangedWeaponEquipped = HasRangedWeaponEquipped(actor, sample.weaponStateKnown);
@@ -310,12 +313,19 @@ namespace ActorObserver
             const ActorSample old = previous->second;
             const DWORD elapsed = now - old.sampledAt;
             const float closingSpeed = elapsed > 0 ? (old.distance - distance) * 1000.0f / elapsed : 0.0f;
+            const float moved = Distance3D(old.x, old.y, old.z, sample.x, sample.y, sample.z);
+            const bool eligibilityChanged = old.follower != follower || old.hostileInCombat != hostileInCombat ||
+                old.weaponStateKnown != sample.weaponStateKnown ||
+                old.rangedWeaponEquipped != sample.rangedWeaponEquipped;
+            sample.notMovingSince = (moved <= 20.0f && !eligibilityChanged) ? old.notMovingSince : now;
             if (old.follower != follower || old.hostileInCombat != hostileInCombat ||
                 old.weaponStateKnown != sample.weaponStateKnown ||
                 old.rangedWeaponEquipped != sample.rangedWeaponEquipped) {
                 LogActor("STATE_CHANGE", sample, horizontalDistance, dz, closingSpeed);
             }
             LogActor("SAMPLE", sample, horizontalDistance, dz, closingSpeed);
+            Traversal::TryStart(actor, player, follower, hostileInCombat,
+                sample.weaponStateKnown, sample.rangedWeaponEquipped, sample.notMovingSince, now);
             previous->second = sample;
         }
 

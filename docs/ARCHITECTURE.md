@@ -22,10 +22,11 @@ SE code is a behavioral and algorithmic reference. Every engine structure, addre
 
 1. Establish the LE build and installable package layout.
 2. Implement read-only diagnostics for nearby pursuing humanoids and obstacle queries.
-3. Add one humanoid traversal action with strict eligibility, cooldown, and recovery rules.
+3. Add one bounded humanoid jump experiment with strict eligibility, LE ray checks, grounded-state validation, and cooldown rules.
 4. Validate it in game before adding more humanoid actions.
-5. Port creature movement modules one at a time, with explicit compatibility checks and arbitration.
-6. Expand configuration only after each movement mode has a working LE test path.
+5. Add recovery/ownership only after the first jump behavior is proven in LE.
+6. Port creature movement modules one at a time, with explicit compatibility checks and arbitration.
+7. Expand configuration only after each movement mode has a working LE test path.
 
 ## Safety rules
 

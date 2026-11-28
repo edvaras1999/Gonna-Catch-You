@@ -5,6 +5,7 @@
 #include "common/ITypes.h"
 #include "ActorObserver.h"
 #include "GameTick.h"
+#include "Traversal.h"
 #include "skse/PluginAPI.h"
 #include "skse/skse_version.h"
 
@@ -86,16 +87,19 @@ namespace
         case SKSEMessagingInterface::kMessage_NewGame:
             ActorObserver::SetGameReady(true);
             ActorObserver::Reset("new game started");
+            Traversal::Reset();
             Log("SKSE NewGame received.");
             break;
         case SKSEMessagingInterface::kMessage_PreLoadGame:
             ActorObserver::SetGameReady(false);
             ActorObserver::Reset("save load started");
+            Traversal::Reset();
             Log("SKSE PreLoadGame received.");
             break;
         case SKSEMessagingInterface::kMessage_PostLoadGame:
             ActorObserver::SetGameReady(true);
             ActorObserver::Reset("save load completed");
+            Traversal::Reset();
             Log("SKSE PostLoadGame received.");
             break;
         default:
@@ -155,7 +159,8 @@ extern "C"
             return false;
         }
 
-        Log("Plugin loaded. This foundation does not yet inspect or control actors.");
+        Traversal::Initialize();
+        Log("Plugin loaded. Humanoid traversal remains bounded and requires confirmed LE physics and grounded controller state.");
         return true;
     }
 }
