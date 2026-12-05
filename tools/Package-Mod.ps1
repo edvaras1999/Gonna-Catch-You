@@ -39,6 +39,8 @@ foreach ($notice in @('LICENSE', 'NOTICE-FluidMotionNPC.md')) {
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $zipPath -CompressionLevel Optimal
 Write-Host "Install package created: $zipPath"
-Get-ChildItem -LiteralPath $packageRoot -Recurse -File | ForEach-Object {
-    Write-Host ($_.FullName.Substring($packageRoot.Length + 1) + '  ' + $_.Length + ' bytes')
+$resolvedPackageRoot = (Resolve-Path -LiteralPath $packageRoot).Path.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+Get-ChildItem -LiteralPath $resolvedPackageRoot -Recurse -File | ForEach-Object {
+    $relativePath = $_.FullName.Substring($resolvedPackageRoot.Length + 1)
+    Write-Host ($relativePath + '  ' + $_.Length + ' bytes')
 }
