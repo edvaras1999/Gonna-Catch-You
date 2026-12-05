@@ -160,7 +160,7 @@ extern "C"
         }
 
         Traversal::Initialize();
-        Log("Plugin loaded. Humanoid traversal remains bounded and requires confirmed LE physics and grounded controller state.");
+        Log("Plugin loaded. Humanoid traversal uses jump graph events and bundled start/fall/land pose clips.");
         return true;
     }
 }

@@ -28,7 +28,13 @@ if (Test-Path -LiteralPath $packageRoot) {
 New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
 Copy-Item -LiteralPath $dllPath -Destination $pluginDir
 Copy-Item -LiteralPath (Join-Path $repoRoot 'dist\Data\SKSE\Plugins\GonnaCatchYou.ini') -Destination $pluginDir
+foreach ($clip in @('GonnaCatchYou_jump_start.bin', 'GonnaCatchYou_jump_fall.bin', 'GonnaCatchYou_jump_land.bin')) {
+    Copy-Item -LiteralPath (Join-Path $repoRoot "dist\Data\SKSE\Plugins\$clip") -Destination $pluginDir
+}
 Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination (Join-Path $packageRoot 'README.txt')
+foreach ($notice in @('LICENSE', 'NOTICE-FluidMotionNPC.md')) {
+    Copy-Item -LiteralPath (Join-Path $repoRoot $notice) -Destination (Join-Path $packageRoot $notice)
+}
 
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $zipPath -CompressionLevel Optimal

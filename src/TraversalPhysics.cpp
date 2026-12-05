@@ -237,9 +237,9 @@ namespace TraversalPhysics
             reinterpret_cast<const UInt8*>(controller) + kControllerCurrentStateOffset) == 0;
     }
 
-    bool NotifyJumpGraph(Actor* actor)
+    bool NotifyJumpGraph(Actor* actor, const char* eventName)
     {
-        if (!actor || !IsReadableRange(actor, sizeof(Actor))) return false;
+        if (!actor || !eventName || !*eventName || !IsReadableRange(actor, sizeof(Actor))) return false;
         IAnimationGraphManagerHolder* graph = reinterpret_cast<IAnimationGraphManagerHolder*>(
             reinterpret_cast<UInt8*>(actor) + 0x20);
         if (!IsReadableRange(graph, sizeof(void*))) return false;
@@ -249,7 +249,7 @@ namespace TraversalPhysics
         if (!IsExecutableAddress(functionAddress)) return false;
         typedef bool (__thiscall* NotifyAnimationGraph)(IAnimationGraphManagerHolder*, const BSFixedString&);
         BSFixedString event;
-        CALL_MEMBER_FN(&event, Set)("JumpUp");
+        CALL_MEMBER_FN(&event, Set)(eventName);
         if (!event.data) return false;
         const bool accepted = reinterpret_cast<NotifyAnimationGraph>(functionAddress)(graph, event);
         CALL_MEMBER_FN(&event, Release)();

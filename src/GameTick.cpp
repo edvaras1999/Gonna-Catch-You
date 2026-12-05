@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "ActorObserver.h"
+#include "Traversal.h"
 #include "skse/GameTypes.h"
 
 void LogMessage(const char* message);
@@ -170,6 +171,7 @@ namespace GameTick
     void OnCameraUpdate()
     {
         const DWORD now = GetTickCount();
+        Traversal::UpdateFrame(now);
         if (static_cast<DWORD>(now - g_lastObservationTick) < kObservationIntervalMs) {
             return;
         }

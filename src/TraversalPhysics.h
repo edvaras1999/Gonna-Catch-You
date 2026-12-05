@@ -21,5 +21,5 @@ namespace TraversalPhysics
     bool RayCast(Actor* caster, const NiPoint3& start, const NiPoint3& end, Hit& hit);
     bool CanStartJump(Actor* actor);
     bool SetJumpVelocity(Actor* actor, const NiPoint3& velocityWorldUnitsPerSecond);
-    bool NotifyJumpGraph(Actor* actor);
+    bool NotifyJumpGraph(Actor* actor, const char* eventName);
 }

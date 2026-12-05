@@ -63,6 +63,7 @@
     <ClCompile Include="GameTick.cpp" />
     <ClCompile Include="ActorObserver.cpp" />
     <ClCompile Include="Traversal.cpp" />
+    <ClCompile Include="TraversalAnimation.cpp" />
     <ClCompile Include="TraversalPhysics.cpp" />
     <ClCompile Include="$(SKSE_COMPAT_ROOT)\skse\GameAPI.cpp" />
     <ClCompile Include="$(SKSE_COMPAT_ROOT)\skse\GameRTTI.cpp" />
