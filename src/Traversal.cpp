@@ -41,7 +41,8 @@ namespace
         DWORD startWindowMilliseconds;
         DWORD landedAt;
         float startClipSeconds;
-        NiPoint3 startPos;
+        float startX;
+        float startY;
         bool descending;
         bool fallEventSent;
         bool landingStarted;
@@ -207,7 +208,7 @@ namespace Traversal
                 ++it;
             } else {
                 char line[192]{};
-                const float moved = Distance2D(jump.startPos.x, jump.startPos.y, actor->pos.x, actor->pos.y);
+                const float moved = Distance2D(jump.startX, jump.startY, actor->pos.x, actor->pos.y);
                 sprintf_s(line, "TRAV jump_end ref=%08X movedXY=%.0f stateInAir=%u",
                     actor->formID, moved, TraversalPhysics::IsAirborne(actor) ? 1 : 0);
                 LogMessage(line);
@@ -293,7 +294,8 @@ namespace Traversal
         active.started = now;
         active.flightMilliseconds = static_cast<DWORD>(duration * 1000.0f);
         active.startClipSeconds = TraversalAnimation::Duration(TraversalAnimation::kJumpStart);
-        active.startPos = actor->pos;
+        active.startX = actor->pos.x;
+        active.startY = actor->pos.y;
         active.startWindowMilliseconds = (std::min<DWORD>)(
             static_cast<DWORD>(active.startClipSeconds * 1000.0f), 220);
         active.descending = descending;
