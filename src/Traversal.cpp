@@ -41,6 +41,7 @@ namespace
         DWORD startWindowMilliseconds;
         DWORD landedAt;
         float startClipSeconds;
+        NiPoint3 startPos;
         bool descending;
         bool fallEventSent;
         bool landingStarted;
@@ -168,7 +169,9 @@ namespace Traversal
             const DWORD elapsed = now - jump.started;
             const float elapsedSeconds = static_cast<float>(elapsed) / 1000.0f;
 
-            if (elapsed < jump.flightMilliseconds) {
+            const bool stillAirborne = TraversalPhysics::IsAirborne(actor);
+            const DWORD landingGrace = 900;
+            if (stillAirborne && elapsed < jump.flightMilliseconds + landingGrace) {
                 if (jump.descending) {
                     if (!jump.fallEventSent && elapsed >= 150) {
                         TraversalPhysics::NotifyJumpGraph(actor, "JumpFall");
@@ -203,6 +206,11 @@ namespace Traversal
                 TraversalAnimation::Apply(actor, TraversalAnimation::kJumpLand, landSeconds);
                 ++it;
             } else {
+                char line[192]{};
+                const float moved = Distance2D(jump.startPos.x, jump.startPos.y, actor->pos.x, actor->pos.y);
+                sprintf_s(line, "TRAV jump_end ref=%08X movedXY=%.0f stateInAir=%u",
+                    actor->formID, moved, TraversalPhysics::IsAirborne(actor) ? 1 : 0);
+                LogMessage(line);
                 it = g_activeJumps.erase(it);
             }
         }
@@ -268,7 +276,8 @@ namespace Traversal
             return;
         }
         const bool descending = dz < -45.0f;
-        TraversalPhysics::NotifyJumpGraph(actor, descending ? "JumpDown" : "JumpDirectionalStart");
+        const bool graphEventAccepted = TraversalPhysics::NotifyJumpGraph(actor,
+            descending ? "JumpDown" : "JumpDirectionalStart");
 
         const NiPoint3 velocity((landing.x - actor->pos.x) / duration,
             (landing.y - actor->pos.y) / duration, verticalSpeed);
@@ -284,6 +293,7 @@ namespace Traversal
         active.started = now;
         active.flightMilliseconds = static_cast<DWORD>(duration * 1000.0f);
         active.startClipSeconds = TraversalAnimation::Duration(TraversalAnimation::kJumpStart);
+        active.startPos = actor->pos;
         active.startWindowMilliseconds = (std::min<DWORD>)(
             static_cast<DWORD>(active.startClipSeconds * 1000.0f), 220);
         active.descending = descending;
@@ -292,9 +302,10 @@ namespace Traversal
         g_activeJumps[actor->formID] = active;
         char line[448]{};
         sprintf_s(line,
-            "TRAV jump_start kind=%s ref=%08X distance=%.0f landingDrop=%.0f peakRise=%.0f duration=%.2f obstacle=%u",
+            "TRAV jump_start kind=%s ref=%08X distance=%.0f landingDrop=%.0f peakRise=%.0f duration=%.2f obstacle=%u graphEvent=%u controllerInAir=%u",
             follower ? "follow" : "melee_pursuit", actor->formID, horizontalDistance,
-            landingDrop, peakRise, duration, obstacle ? 1 : 0);
+            landingDrop, peakRise, duration, obstacle ? 1 : 0,
+            graphEventAccepted ? 1 : 0, TraversalPhysics::IsAirborne(actor) ? 1 : 0);
         LogMessage(line);
     }
 }

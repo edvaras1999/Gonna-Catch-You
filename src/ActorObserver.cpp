@@ -48,6 +48,7 @@ namespace
         bool rangedWeaponEquipped;
         bool fleeing;
         bool dead;
+        DWORD lastLogAt;
     };
 
     std::map<UInt32, ActorSample> g_trackedActors;
@@ -286,6 +287,7 @@ namespace ActorObserver
             sample.rangedWeaponEquipped = HasRangedWeaponEquipped(actor, sample.weaponStateKnown);
             sample.fleeing = IsFleeing(actor);
             sample.dead = actor->IsDead(1);
+            sample.lastLogAt = now;
 
             if (sample.dead || sample.fleeing) {
                 const bool firstTerminalObservation = g_terminalActors.insert(sample.formId).second;
@@ -318,12 +320,16 @@ namespace ActorObserver
                 old.weaponStateKnown != sample.weaponStateKnown ||
                 old.rangedWeaponEquipped != sample.rangedWeaponEquipped;
             sample.notMovingSince = (moved <= 20.0f && !eligibilityChanged) ? old.notMovingSince : now;
+            sample.lastLogAt = old.lastLogAt;
             if (old.follower != follower || old.hostileInCombat != hostileInCombat ||
                 old.weaponStateKnown != sample.weaponStateKnown ||
                 old.rangedWeaponEquipped != sample.rangedWeaponEquipped) {
                 LogActor("STATE_CHANGE", sample, horizontalDistance, dz, closingSpeed);
             }
-            LogActor("SAMPLE", sample, horizontalDistance, dz, closingSpeed);
+            if (static_cast<DWORD>(now - old.lastLogAt) >= 10000) {
+                LogActor("SAMPLE", sample, horizontalDistance, dz, closingSpeed);
+                sample.lastLogAt = now;
+            }
             Traversal::TryStart(actor, player, follower, hostileInCombat,
                 sample.weaponStateKnown, sample.rangedWeaponEquipped, sample.notMovingSince, now);
             previous->second = sample;

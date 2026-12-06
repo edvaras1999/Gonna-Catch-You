@@ -36,6 +36,20 @@ namespace
         return end >= start && end <= regionEnd;
     }
 
+    bool IsWritableRange(const void* address, SIZE_T bytes)
+    {
+        MEMORY_BASIC_INFORMATION info{};
+        if (!address || bytes == 0 || !VirtualQuery(address, &info, sizeof(info)) ||
+            info.State != MEM_COMMIT || (info.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+        const DWORD protection = info.Protect & 0xFF;
+        if (protection != PAGE_READWRITE && protection != PAGE_WRITECOPY &&
+            protection != PAGE_EXECUTE_READWRITE && protection != PAGE_EXECUTE_WRITECOPY) return false;
+        const BYTE* start = static_cast<const BYTE*>(address);
+        const BYTE* end = start + bytes;
+        const BYTE* regionEnd = static_cast<const BYTE*>(info.BaseAddress) + info.RegionSize;
+        return end >= start && end <= regionEnd;
+    }
+
     bool IsExecutableAddress(UInt32 address)
     {
         MEMORY_BASIC_INFORMATION info{};
@@ -209,8 +223,9 @@ namespace TraversalPhysics
         const float scale = HavokScale();
         if (!controller || scale == 0.0f) return false;
         if (!IsReadableRange(controller, kControllerFallTimeOffset + sizeof(float))) return false;
-        const UInt32 currentState = *reinterpret_cast<const UInt32*>(
-            reinterpret_cast<const UInt8*>(controller) + kControllerCurrentStateOffset);
+        UInt8* stateAddress = reinterpret_cast<UInt8*>(controller) + kControllerCurrentStateOffset;
+        if (!IsWritableRange(stateAddress, sizeof(UInt32))) return false;
+        const UInt32 currentState = *reinterpret_cast<const UInt32*>(stateAddress);
         if (currentState > 1) return false; // ground or the immediate jump transition only
 
         void** vtable = *reinterpret_cast<void***>(controller);
@@ -226,6 +241,10 @@ namespace TraversalPhysics
             0.0f
         };
         reinterpret_cast<SetLinearVelocity>(functionAddress)(controller, velocity);
+        // LE hkpCharacterContext state 2 is kInAir. A velocity write alone leaves
+        // the grounded controller free to cancel the impulse on its next update.
+        *reinterpret_cast<UInt32*>(stateAddress) = 2;
+        if (*reinterpret_cast<const UInt32*>(stateAddress) != 2) return false;
         return true;
     }
 
@@ -235,6 +254,14 @@ namespace TraversalPhysics
         if (!controller || !IsReadableRange(controller, kControllerFallTimeOffset + sizeof(float))) return false;
         return *reinterpret_cast<const UInt32*>(
             reinterpret_cast<const UInt8*>(controller) + kControllerCurrentStateOffset) == 0;
+    }
+
+    bool IsAirborne(Actor* actor)
+    {
+        void* controller = CharacterController(actor);
+        if (!controller || !IsReadableRange(controller, kControllerCurrentStateOffset + sizeof(UInt32))) return false;
+        return *reinterpret_cast<const UInt32*>(
+            reinterpret_cast<const UInt8*>(controller) + kControllerCurrentStateOffset) == 2;
     }
 
     bool NotifyJumpGraph(Actor* actor, const char* eventName)
